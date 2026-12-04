@@ -1,16 +1,16 @@
 {
-  "slug": "meu-jogo",
-  "title": "Nome do meu jogo",
-  "author": "Seu nome",
-  "authorClass": "Sua turma",
+  "slug": "o-segredo-do-banco-antigo",
+  "title": "O Segredo do Banco Antigo",
+  "author": "Mel",
+  "authorClass": "9B",
   "discipline": "Matemática",
-  "grades": ["6º", "7º"],
-  "tags": ["palavra-chave", "outra-palavra"],
-  "description": "Uma frase curta que explica o que o jogo ensina.",
-  "instructions": "Como jogar, em uma ou duas frases.",
-  "duration": 5,
+  "grades": ["6º ano", "7º ano"],
+  "tags": ["matemática", "adição", "subtração", "números negativos", "cofre"],
+  "description": "Resolva 8 desafios de adição e subtração em ordem crescente de dificuldade para abrir as travas de um cofre de banco antigo.",
+  "instructions": "Leia a conta no visor do cofre e clique no botão com o resultado correto. Você tem 3 tentativas antes que o alarme dispare.",
+  "duration": "3 min",
   "version": "1.0.0",
   "entry": "index.html",
   "cover": "cover.svg",
-  "createdAt": "2026-11-02"
+  "createdAt": "2026-11-27"
 }

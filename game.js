@@ -1,217 +1,319 @@
-/*
- * MODELO DE JOGO — Jogos VR
- * -------------------------
- * Este arquivo é seu. Troque a lógica, o placar e as regras.
- * O que NÃO deve mudar é o contrato com o portal, explicado abaixo.
- */
-(function () {
-  "use strict";
-
-  // 1. Configuração: mude à vontade.
-  var CONFIG = {
-    rounds: 10,
-    title: "Clique no Alvo",
-  };
-
-  var state = {
-    score: 0,
-    round: 0,
-    startedAt: null,
-    finished: false,
-    timerId: null,
-  };
-
-  var els = {
-    board: document.getElementById("board"),
-    score: document.getElementById("score"),
-    total: document.getElementById("total"),
-    timer: document.getElementById("timer"),
-    hint: document.getElementById("start-hint"),
-    restart: document.getElementById("restart"),
-    result: document.getElementById("result"),
-    resultText: document.getElementById("result-text"),
-    playAgain: document.getElementById("play-again"),
-  };
-
-  // 2. Avisa o portal que o jogo carregou.
-  window.parent.postMessage({ type: "vrgame:ready" }, "*");
-
-  function formatTime(ms) {
-    return (ms / 1000).toFixed(1).replace(".", ",") + "s";
+// Lista com as 8 travas do cofre em ordem crescente de dificuldade
+const DESAFIOS = [
+  {
+    nivel: "Trava 1: Aquecimento no Cofre",
+    conta: "7 + 5 = ?",
+    respostaCerta: 12,
+    opcoes: [11, 12, 13, 14],
+    explicacao: "Juntando 7 moedas com mais 5 moedas, temos exatamente 12."
+  },
+  {
+    nivel: "Trava 2: Retirada no Caixa",
+    conta: "15 - 6 = ?",
+    respostaCerta: 9,
+    opcoes: [8, 9, 10, 11],
+    explicacao: "Se você tem 15 e tira 6, sobram 9 (pois 9 + 6 = 15)."
+  },
+  {
+    nivel: "Trava 3: Somando Dezenas",
+    conta: "24 + 18 = ?",
+    respostaCerta: 42,
+    opcoes: [32, 40, 42, 44],
+    explicacao: "Somamos 20 + 10 = 30 e 4 + 8 = 12. Juntando tudo: 30 + 12 = 42."
+  },
+  {
+    nivel: "Trava 4: Diferença no Saldo",
+    conta: "50 - 23 = ?",
+    respostaCerta: 27,
+    opcoes: [23, 27, 33, 37],
+    explicacao: "Tirando 20 de 50 ficam 30; tirando mais 3, chegamos em 27."
+  },
+  {
+    nivel: "Trava 5: Descobrindo o Valor",
+    conta: "19 + ? = 35",
+    respostaCerta: 16,
+    opcoes: [14, 15, 16, 17],
+    explicacao: "Para saber quanto falta de 19 até 35, fazemos 35 - 19 = 16."
+  },
+  {
+    nivel: "Trava 6: Abaixo de Zero",
+    conta: "4 - 9 = ?",
+    respostaCerta: -5,
+    opcoes: [-13, -5, 5, 13],
+    explicacao: "Você tinha 4, mas gastou 9. Zerou os 4 e ainda ficou devendo 5 (-5)."
+  },
+  {
+    nivel: "Trava 7: Saindo do Negativo",
+    conta: "-6 + 10 = ?",
+    respostaCerta: 4,
+    opcoes: [-16, -4, 4, 16],
+    explicacao: "Você devia 6 e depositou 10. Pagou os 6 e ainda sobraram 4 positivos."
+  },
+  {
+    nivel: "Trava 8: O Segredo Final",
+    conta: "-8 - 4 = ?",
+    respostaCerta: -12,
+    opcoes: [-12, -4, 4, 12],
+    explicacao: "Você já devia 8 e tirou mais 4. As duas dívidas se juntam: -12."
   }
+];
 
-  function startTimer() {
-    if (state.startedAt) return;
-    state.startedAt = Date.now();
-    state.timerId = window.setInterval(function () {
-      els.timer.textContent = formatTime(Date.now() - state.startedAt);
-    }, 100);
-  }
+// Variáveis que guardam o estado atual da partida
+let travaAtual = 0;
+let vidasRestantes = 3;
+let pontos = 0;
+let travasAbertas = 0;
+let tempoInicio = 0;
+let jogoEncerrado = false;
 
-  function stopTimer() {
-    if (state.timerId) {
-      window.clearInterval(state.timerId);
-      state.timerId = null;
+// Pegando os elementos da tela (HTML) para poder mudar textos e botões
+const telaInicio = document.getElementById("tela-inicio");
+const telaJogo = document.getElementById("tela-jogo");
+const telaFim = document.getElementById("tela-fim");
+
+const textoTrava = document.getElementById("texto-trava");
+const textoVidas = document.getElementById("texto-vidas");
+const textoPontos = document.getElementById("texto-pontos");
+const barraTravas = document.getElementById("barra-travas");
+
+const textoContexto = document.getElementById("texto-contexto");
+const textoConta = document.getElementById("texto-conta");
+const gradeOpcoes = document.getElementById("grade-opcoes");
+
+const caixaFeedback = document.getElementById("caixa-feedback");
+const textoFeedback = document.getElementById("texto-feedback");
+const botaoProximo = document.getElementById("botao-proximo");
+
+const tituloFinal = document.getElementById("titulo-final");
+const textoEmblemaFinal = document.getElementById("texto-emblema-final");
+const mensagemFinal = document.getElementById("mensagem-final");
+const pontosFinais = document.getElementById("pontos-finais");
+const travasFinais = document.getElementById("travas-finais");
+
+const botaoTema = document.getElementById("botao-tema");
+const botaoComecar = document.getElementById("botao-comecar");
+const botaoReiniciar = document.getElementById("botao-reiniciar");
+
+// Cria os 8 pinos visuais que mostram o avanço no cofre
+function desenharBarraTravas() {
+  barraTravas.innerHTML = "";
+  for (let i = 0; i < DESAFIOS.length; i++) {
+    const pino = document.createElement("div");
+    pino.className = "pino-trava";
+    if (i < travasAbertas) {
+      pino.classList.add("aberta");
+    } else if (i === travaAtual && !jogoEncerrado) {
+      pino.classList.add("atual");
     }
+    barraTravas.appendChild(pino);
   }
+}
 
-  function spawnTarget() {
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
+// Atualiza os números lá no topo (trava, tentativas e pontos)
+function atualizarPainelStatus() {
+  const numeroExibido = Math.min(travaAtual + 1, DESAFIOS.length);
+  textoTrava.textContent = `${numeroExibido} de ${DESAFIOS.length}`;
+  textoVidas.textContent = vidasRestantes;
+  textoPontos.textContent = pontos;
+  desenharBarraTravas();
+}
 
-    var size = 64;
-    var maxX = Math.max(0, els.board.clientWidth - size - 8);
-    var maxY = Math.max(0, els.board.clientHeight - size - 8);
+// Inicia ou reinicia uma partida do zero
+function iniciarJogo() {
+  travaAtual = 0;
+  vidasRestantes = 3;
+  pontos = 0;
+  travasAbertas = 0;
+  jogoEncerrado = false;
+  tempoInicio = Date.now();
 
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "target";
-    button.setAttribute("aria-label", "Alvo " + (state.round + 1));
-    button.style.left = 4 + Math.random() * maxX + "px";
-    button.style.top = 4 + Math.random() * maxY + "px";
-    button.addEventListener("click", hitTarget);
-    els.board.appendChild(button);
-    button.focus();
-  }
+  telaInicio.classList.add("escondido");
+  telaFim.classList.add("escondido");
+  telaJogo.classList.remove("escondido");
 
-  function hitTarget() {
-    if (state.finished) return;
-    startTimer();
+  carregarTrava();
+  notificarAlturaPortal();
+}
 
-    state.score += 1;
-    state.round += 1;
-    els.score.textContent = String(state.score);
+// Mostra a conta e os 4 botões da trava atual
+function carregarTrava() {
+  const desafio = DESAFIOS[travaAtual];
+  atualizarPainelStatus();
 
-    if (state.round >= CONFIG.rounds) {
-      finish();
-      return;
-    }
+  textoContexto.textContent = desafio.nivel;
+  textoConta.textContent = desafio.conta;
+  caixaFeedback.classList.add("escondido");
+  gradeOpcoes.innerHTML = "";
 
-    spawnTarget();
-  }
+  // Mistura um pouco a ordem dos botões para não ficar sempre no mesmo lugar
+  const opcoesMisturadas = [...desafio.opcoes].sort(() => Math.random() - 0.5);
 
-  function finish() {
-    state.finished = true;
-    stopTimer();
-    var timeMs = state.startedAt ? Date.now() - state.startedAt : 0;
+  opcoesMisturadas.forEach((numero) => {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "botao-opcao";
+    botao.textContent = numero;
+    botao.addEventListener("click", () => verificarResposta(numero, botao));
+    gradeOpcoes.appendChild(botao);
+  });
 
-    els.result.hidden = false;
-    els.resultText.textContent =
-      "Você acertou " +
-      state.score +
-      " de " +
-      CONFIG.rounds +
-      " alvos em " +
-      formatTime(timeMs) +
-      ".";
+  notificarAlturaPortal();
+}
 
-    // 3. Avisa o portal que a partida terminou e envia o resultado.
-    window.parent.postMessage(
-      {
-        type: "vrgame:finish",
-        score: state.score,
-        maxScore: CONFIG.rounds,
-        timeMs: timeMs,
-        detail: { mode: "template" },
-      },
-      "*"
-    );
-  }
+// Confere se o número clicado abre a trava ou dispara o erro
+function verificarResposta(numeroEscolhido, botaoClicado) {
+  const desafio = DESAFIOS[travaAtual];
+  const todosBotoes = gradeOpcoes.querySelectorAll("button");
 
-  function reset() {
-    stopTimer();
-    state.score = 0;
-    state.round = 0;
-    state.startedAt = null;
-    state.finished = false;
-    els.score.textContent = "0";
-    els.timer.textContent = "0,0s";
-    els.result.hidden = true;
-    els.hint.hidden = false;
-    els.total.textContent = String(CONFIG.rounds);
-
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
-  }
-
-  // 4. O portal avisa se o tema é claro ou escuro.
-  function applyTheme(theme) {
-    if (theme === "dark" || theme === "light") {
-      document.documentElement.dataset.theme = theme;
-    }
-  }
-
-  // Na nova aba não existe portal: ?theme= > localStorage > preferência do sistema.
-  function preferredTheme() {
-    try {
-      var fromQuery = new URLSearchParams(window.location.search).get("theme");
-      if (fromQuery === "dark" || fromQuery === "light") return fromQuery;
-    } catch (error) {
-      // URLSearchParams indisponível: segue para a próxima opção
-    }
-
-    try {
-      var saved = window.localStorage.getItem("theme");
-      if (saved === "dark" || saved === "light") return saved;
-    } catch (error) {
-      // armazenamento bloqueado: usa a preferência do sistema
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-
-  var lastHeight = 0;
-
-  function reportHeight() {
-    var height = Math.ceil(document.body.getBoundingClientRect().height);
-    if (Math.abs(height - lastHeight) < 4) return;
-    lastHeight = height;
-    window.parent.postMessage({ type: "vrgame:resize", height: height }, "*");
-  }
-
-  window.addEventListener("message", function (event) {
-    if (!event.data) return;
-
-    if (event.data.type === "vrgame:theme") {
-      applyTheme(event.data.theme);
-    }
-
-    if (event.data.type === "vrgame:fullscreen") {
-      document.documentElement.classList.toggle(
-        "is-fullscreen",
-        Boolean(event.data.fullscreen)
-      );
+  // Trava os botões para evitar cliques duplos
+  todosBotoes.forEach((btn) => {
+    btn.disabled = true;
+    if (Number(btn.textContent) === desafio.respostaCerta) {
+      btn.classList.add("correto");
     }
   });
 
-  els.board.addEventListener("pointerdown", function () {
-    if (state.round === 0 && !state.finished) {
-      els.hint.hidden = true;
-      spawnTarget();
+  caixaFeedback.classList.remove("escondido", "acerto", "erro");
+
+  if (numeroEscolhido === desafio.respostaCerta) {
+    // Jogador acertou a conta
+    pontos += 100;
+    travasAbertas += 1;
+    caixaFeedback.classList.add("acerto");
+    textoFeedback.textContent = `Trava aberta! ${desafio.explicacao}`;
+
+    if (travasAbertas === DESAFIOS.length) {
+      botaoProximo.textContent = "Abrir Porta do Cofre";
+    } else {
+      botaoProximo.textContent = "Próxima Trava";
     }
-  });
+  } else {
+    // Jogador errou a conta
+    botaoClicado.classList.add("errado");
+    vidasRestantes -= 1;
+    caixaFeedback.classList.add("erro");
+    textoFeedback.textContent = `Alarme tocou! A resposta certa era ${desafio.respostaCerta}. ${desafio.explicacao}`;
 
-  els.restart.addEventListener("click", reset);
-  els.playAgain.addEventListener("click", reset);
-
-  applyTheme(preferredTheme());
-
-  if (window.self === window.top) {
-    document.documentElement.classList.add("is-standalone");
+    if (vidasRestantes <= 0) {
+      botaoProximo.textContent = "Ver Resultado";
+    } else {
+      botaoProximo.textContent = "Tentar Próxima Trava";
+    }
   }
 
-  window.addEventListener("storage", function (event) {
-    if (event.key === "theme") applyTheme(event.newValue);
-  });
+  atualizarPainelStatus();
+  notificarAlturaPortal();
+}
 
-  window.addEventListener("resize", reportHeight);
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(reportHeight).observe(document.body);
+// Decide se avança para a próxima trava ou encerra o jogo
+function avancarEtapa() {
+  if (vidasRestantes <= 0) {
+    finalizarJogo(false);
+    return;
   }
-  window.requestAnimationFrame(reportHeight);
 
-  els.total.textContent = String(CONFIG.rounds);
-  document.getElementById("title").textContent = CONFIG.title;
-})();
+  travaAtual += 1;
+
+  if (travaAtual >= DESAFIOS.length) {
+    finalizarJogo(true);
+  } else {
+    carregarTrava();
+  }
+}
+
+// Mostra a tela final e envia a pontuação para o portal
+function finalizarJogo(venceu) {
+  jogoEncerrado = true;
+  desenharBarraTravas();
+
+  telaJogo.classList.add("escondido");
+  telaFim.classList.remove("escondido");
+
+  if (venceu) {
+    tituloFinal.textContent = "Parabéns! Cofre Aberto!";
+    textoEmblemaFinal.textContent = "ABERTO!";
+    mensagemFinal.textContent =
+      "Você dominou todas as contas de adição e subtração e descobriu os tesouros do Banco Antigo!";
+  } else {
+    tituloFinal.textContent = "O Alarme Disparou!";
+    textoEmblemaFinal.textContent = "BLOQUEADO";
+    mensagemFinal.textContent =
+      "Suas 3 tentativas acabaram, mas cada erro ajuda a treinar. Tente novamente para abrir o cofre!";
+  }
+
+  pontosFinais.textContent = pontos;
+  travasFinais.textContent = `${travasAbertas} de ${DESAFIOS.length}`;
+
+  const tempoEmMs = Date.now() - tempoInicio;
+  const maximoPontos = DESAFIOS.length * 100;
+
+  // Avisa o portal da escola que a partida terminou
+  window.parent.postMessage(
+    {
+      type: "vrgame:finish",
+      score: pontos,
+      maxScore: maximoPontos,
+      timeMs: tempoEmMs,
+      detail: { jogo: "o-segredo-do-banco-antigo" }
+    },
+    "*"
+  );
+
+  notificarAlturaPortal();
+}
+
+// Alterna entre tema claro e tema escuro
+function aplicarTema(tema) {
+  if (tema === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+    botaoTema.textContent = "Tema Claro";
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+    botaoTema.textContent = "Tema Escuro";
+  }
+}
+
+botaoTema.addEventListener("click", () => {
+  const estaEscuro = document.documentElement.getAttribute("data-theme") === "dark";
+  aplicarTema(estaEscuro ? "light" : "dark");
+});
+
+botaoComecar.addEventListener("click", iniciarJogo);
+botaoProximo.addEventListener("click", avancarEtapa);
+botaoReiniciar.addEventListener("click", iniciarJogo);
+
+// --- Integração obrigatória com o portal escolar ---
+
+// Informa ao portal a altura atual do jogo para evitar barras de rolagem cortadas
+function notificarAlturaPortal() {
+  const altura = document.documentElement.scrollHeight;
+  window.parent.postMessage(
+    {
+      type: "vrgame:resize",
+      height: altura
+    },
+    "*"
+  );
+}
+
+// Escuta comandos de tema ou tela cheia vindos do portal
+window.addEventListener("message", (evento) => {
+  const dados = evento.data;
+  if (!dados || typeof dados !== "object") return;
+
+  if (dados.type === "vrgame:theme" && dados.theme) {
+    aplicarTema(dados.theme);
+  }
+
+  if (dados.type === "vrgame:fullscreen") {
+    notificarAlturaPortal();
+  }
+});
+
+// Atualiza a altura sempre que o tamanho da janela mudar
+window.addEventListener("resize", notificarAlturaPortal);
+
+// Inicializa a barra visual e avisa o portal que o jogo carregou
+desenharBarraTravas();
+window.parent.postMessage({ type: "vrgame:ready" }, "*");
+notificarAlturaPortal();

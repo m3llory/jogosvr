@@ -1,48 +1,105 @@
-<!doctype html>
-<html lang="pt-BR" data-theme="light">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Modelo de Jogo — Jogos VR</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <div class="app">
-      <header class="top">
-        <div>
-          <span class="kicker">Modelo</span>
-          <h1 id="title">Clique no Alvo</h1>
-          <p class="subtitle">Troque este jogo pelo seu. O contrato já está pronto.</p>
-        </div>
-        <button id="restart" class="btn" type="button">Reiniciar</button>
-      </header>
-
-      <main>
-        <div class="hud">
-          <span class="pill">Alvos: <strong id="score">0</strong>/<span id="total">10</span></span>
-          <span class="pill">Tempo: <strong id="timer">0,0s</strong></span>
-        </div>
-
-        <div id="board" class="board" aria-label="Área do jogo">
-          <p id="start-hint" class="start-hint">Clique no alvo para começar</p>
-        </div>
-      </main>
-
-      <footer class="bottom">
-        <p>Este é o arquivo <code>game.js</code>. Leia os comentários e adapte.</p>
-      </footer>
-    </div>
-
-    <div id="result" class="overlay" hidden>
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
-        <div class="modal-icon" aria-hidden="true">🎯</div>
-        <h2 id="result-title">Muito bem!</h2>
-        <p id="result-text">Você concluiu o jogo.</p>
-        <button id="play-again" class="btn btn-primary full" type="button">Jogar de novo</button>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>O Segredo do Banco Antigo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container-principal" id="app">
+    <!-- Cabeçalho do jogo com título e informações da partida -->
+    <header class="cabecalho">
+      <div class="titulo-grupo">
+        <span class="etiqueta-banco">Banco Central de 1890</span>
+        <h1>O Segredo do Banco Antigo</h1>
       </div>
-    </div>
 
-    <script src="game.js"></script>
-  </body>
+      <div class="controles-topo">
+        <button type="button" id="botao-tema" class="botao-secundario" aria-label="Alternar tema claro ou escuro">
+          Tema Escuro
+        </button>
+      </div>
+    </header>
+
+    <!-- Painel de status: mostra em qual trava está, vidas restantes e pontos -->
+    <section class="painel-status" aria-label="Progresso do cofre">
+      <div class="status-item">
+        <span class="status-rotulo">Trava</span>
+        <strong id="texto-trava">1 de 8</strong>
+      </div>
+      <div class="status-item">
+        <span class="status-rotulo">Tentativas</span>
+        <strong id="texto-vidas">3</strong>
+      </div>
+      <div class="status-item">
+        <span class="status-rotulo">Pontos</span>
+        <strong id="texto-pontos">0</strong>
+      </div>
+    </section>
+
+    <!-- Barra visual das 8 travas do cofre -->
+    <div class="barra-travas" id="barra-travas" aria-hidden="true"></div>
+
+    <!-- Tela inicial antes de começar -->
+    <section id="tela-inicio" class="cartao-cofre">
+      <div class="emblema-cofre" aria-hidden="true">
+        <div class="anel-externo">
+          <div class="miolo-cofre">8 TRAVAS</div>
+        </div>
+      </div>
+      <h2>Pronto para abrir o cofre?</h2>
+      <p class="texto-instrucao">
+        Resolva as contas de mais e menos para destravar cada engrenagem. Você tem <strong>3 tentativas</strong> antes que o alarme dispare!
+      </p>
+      <button type="button" id="botao-comecar" class="botao-principal">
+        Começar Desafio
+      </button>
+    </section>
+
+    <!-- Tela principal do jogo -->
+    <section id="tela-jogo" class="cartao-cofre escondido" aria-live="polite">
+      <p class="dica-contexto" id="texto-contexto">Nível 1: Contas simples</p>
+      
+      <div class="visor-conta">
+        <span id="texto-conta">5 + 3 = ?</span>
+      </div>
+
+      <p class="instrucao-escolha">Clique no número que abre esta trava:</p>
+
+      <!-- Grade com os 4 botões de resposta -->
+      <div class="grade-opcoes" id="grade-opcoes"></div>
+
+      <!-- Caixa de explicação após cada resposta -->
+      <div id="caixa-feedback" class="caixa-feedback escondido">
+        <p id="texto-feedback"></p>
+        <button type="button" id="botao-proximo" class="botao-principal">
+          Próxima Trava
+        </button>
+      </div>
+    </section>
+
+    <!-- Tela final de vitória ou derrota -->
+    <section id="tela-fim" class="cartao-cofre escondido">
+      <div class="emblema-cofre" id="icone-final" aria-hidden="true">
+        <div class="anel-externo">
+          <div class="miolo-cofre" id="texto-emblema-final">ABERTO!</div>
+        </div>
+      </div>
+      <h2 id="titulo-final">Cofre Destravado!</h2>
+      <p id="mensagem-final" class="texto-instrucao"></p>
+      
+      <div class="resumo-final">
+        <p>Pontuação final: <strong id="pontos-finais">0</strong></p>
+        <p>Travas abertas: <strong id="travas-finais">0 de 8</strong></p>
+      </div>
+
+      <button type="button" id="botao-reiniciar" class="botao-principal">
+        Jogar Novamente
+      </button>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
 </html>
